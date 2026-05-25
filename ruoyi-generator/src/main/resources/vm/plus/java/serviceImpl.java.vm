@@ -1,0 +1,188 @@
+package ${packageName}.service.impl;
+
+import java.util.List;
+#foreach ($column in $columns)
+#if($column.javaField == 'createTime' || $column.javaField == 'updateTime')
+import com.ruoyi.common.utils.DateUtils;
+#break
+#end
+#end
+import jakarta.validation.Validator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+#if($enableImport)
+import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.utils.bean.BeanValidators;
+#end
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.utils.mybatis.MpQueryUtils;
+import ${packageName}.mapper.${ClassName}Mapper;
+import ${packageName}.domain.${ClassName};
+import ${packageName}.service.I${ClassName}Service;
+
+/**
+ * ${functionName}Service业务层处理
+ *
+ * @author ${author}
+ * @date ${datetime}
+ */
+@Service
+public class ${ClassName}ServiceImpl extends ServiceImpl<${ClassName}Mapper, ${ClassName}> implements I${ClassName}Service
+{
+    #if($enableImport)
+        private static final Logger log = LoggerFactory.getLogger(${ClassName}ServiceImpl.class);
+
+        /** 导入用户数据校验器 */
+        private static Validator validator;
+    #end
+    /**
+     * 查询${functionName}列表
+     *
+     * @param ${className} ${functionName}
+     * @return ${functionName}
+     */
+    @Override
+    public List<${ClassName}> select${ClassName}List(${ClassName} ${className})
+    {
+#set($hasQuery = false)
+#foreach($column in $columns)
+#if($column.query)
+#set($hasQuery = true)
+#break
+#end
+#end
+#if($hasQuery)
+        return lambdaQuery()
+#foreach($column in $columns)
+#set($queryType=$column.queryType)
+#set($javaField=$column.javaField)
+#set($javaType=$column.javaType)
+#if($column.javaField.length() > 2 && $column.javaField.substring(1,2).matches("[A-Z]"))
+#set($AttrName=$column.javaField)
+#else
+#set($AttrName=$column.javaField.substring(0,1).toUpperCase() + ${column.javaField.substring(1)})
+#end
+#if($column.query)
+#if($queryType == "BETWEEN")
+                .ge(StringUtils.isNotEmpty(MpQueryUtils.paramText(${className}, "begin${AttrName}")),
+                        ${ClassName}::get${AttrName}, MpQueryUtils.paramText(${className}, "begin${AttrName}"))
+                .le(StringUtils.isNotEmpty(MpQueryUtils.paramText(${className}, "end${AttrName}")),
+                        ${ClassName}::get${AttrName}, MpQueryUtils.paramText(${className}, "end${AttrName}"))
+#else
+#if($javaType == 'String')
+#set($validCondition="StringUtils.isNotEmpty(${className}.get${AttrName}())")
+#else
+#set($validCondition="StringUtils.isNotNull(${className}.get${AttrName}())")
+#end
+#if($queryType == "EQ")
+                .eq($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#elseif($queryType == "NE")
+                .ne($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#elseif($queryType == "GT")
+                .gt($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#elseif($queryType == "GTE")
+                .ge($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#elseif($queryType == "LT")
+                .lt($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#elseif($queryType == "LTE")
+                .le($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#elseif($queryType == "LIKE")
+                .like($validCondition, ${ClassName}::get${AttrName}, ${className}.get${AttrName}())
+#end
+#end
+#end
+#end
+                .list();
+#else
+        return list();
+#end
+    }
+#if($enableImport)
+
+    /**
+     * 导入${functionName}数据
+     *
+     * @param ${className}List ${functionName}数据列表
+     * @param isUpdateSupport 是否更新支持，如果已存在，则进行更新数据
+     * @param operName 操作用户
+     * @return 结果
+     */
+    @Override
+    public String import${ClassName}Data(List<${ClassName}> ${className}List, Boolean isUpdateSupport, String operName)
+    {
+        if (StringUtils.isNull(${className}List) || ${className}List.size() == 0)
+        {
+            throw new ServiceException("导入${functionName}数据不能为空！");
+        }
+        int successNum = 0;
+        int failureNum = 0;
+        StringBuilder successMsg = new StringBuilder();
+        StringBuilder failureMsg = new StringBuilder();
+        for (${ClassName} ${className} : ${className}List)
+        {
+            try
+            {
+                // 验证是否存在这个${functionName}
+                ${pkColumn.javaType} ${pkColumn.javaField} = ${className}.get${pkColumn.capJavaField}();
+                ${ClassName} ${className}Exist = null;
+                if (StringUtils.isNotNull(${pkColumn.javaField}))
+                {
+                    ${className}Exist = this.getById(${pkColumn.javaField});
+                }
+                if (StringUtils.isNull(${className}Exist))
+                {
+                    BeanValidators.validateWithException(validator, ${className});
+            #foreach ($column in $columns)
+                #if($column.javaField == 'createTime')
+                    ${className}.setCreateTime(DateUtils.getNowDate());
+                #end
+            #end
+                    this.save(${className});
+                    successNum++;
+                    String ${pkColumn.javaField}Str = StringUtils.isNotNull(${pkColumn.javaField}) ? ${pkColumn.javaField}.toString() : "新记录";
+                    successMsg.append("<br/>" + successNum + "、${functionName} " + ${pkColumn.javaField}Str + " 导入成功");
+                }
+                else if (isUpdateSupport)
+                {
+                    BeanValidators.validateWithException(validator, ${className});
+            #foreach ($column in $columns)
+                #if($column.javaField == 'updateTime')
+                    ${className}.setUpdateTime(DateUtils.getNowDate());
+                #end
+            #end
+                    this.updateById(${className});
+                    successNum++;
+                    successMsg.append("<br/>" + successNum + "、${functionName} " + ${pkColumn.javaField}.toString() + " 更新成功");
+                }
+                else
+                {
+                    failureNum++;
+                    String ${pkColumn.javaField}Str = StringUtils.isNotNull(${pkColumn.javaField}) ? ${pkColumn.javaField}.toString() : "未知";
+                    failureMsg.append("<br/>" + failureNum + "、${functionName} " + ${pkColumn.javaField}Str + " 已存在");
+                }
+            }
+            catch (Exception e)
+            {
+                failureNum++;
+                ${pkColumn.javaType} ${pkColumn.javaField} = ${className}.get${pkColumn.capJavaField}();
+                String ${pkColumn.javaField}Str = StringUtils.isNotNull(${pkColumn.javaField}) ? ${pkColumn.javaField}.toString() : "未知";
+                String msg = "<br/>" + failureNum + "、${functionName} " + ${pkColumn.javaField}Str + " 导入失败：";
+                failureMsg.append(msg + e.getMessage());
+                log.error(msg, e);
+            }
+        }
+        if (failureNum > 0)
+        {
+            failureMsg.insert(0, "很抱歉，导入失败！共 " + failureNum + " 条数据格式不正确，错误如下：");
+            throw new ServiceException(failureMsg.toString());
+        }
+        else
+        {
+            successMsg.insert(0, "恭喜您，数据已全部导入成功！共 " + successNum + " 条，数据如下：");
+        }
+        return successMsg.toString();
+    }
+#end
+}
