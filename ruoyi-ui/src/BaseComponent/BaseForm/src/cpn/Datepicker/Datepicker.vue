@@ -13,6 +13,15 @@ const props = defineProps<Props>()
 const value = defineModel<string | string[] | Date | Date[]>('value')
 const datepickerRef = ref<DatePickerInstance>()
 
+const RANGE_TYPES = new Set(['daterange', 'datetimerange', 'monthrange', 'yearrange'])
+
+const isRange = computed(() => RANGE_TYPES.has(props.item.config?.type as string))
+
+const normalizedId = computed(() => {
+  if (!props.inputId) return undefined
+  return isRange.value ? [props.inputId + '-start', props.inputId + '-end'] : props.inputId
+})
+
 const placeholder = computed(() =>
   buildPlaceholder(
     props.allDisabled,
@@ -30,7 +39,7 @@ defineExpose({
   <el-date-picker
     ref="datepickerRef"
     :disabled="props.allDisabled"
-    :id="props.inputId"
+    :id="normalizedId"
     :placeholder="placeholder"
     v-model="value"
     valueFormat="YYYY-MM-DD"
