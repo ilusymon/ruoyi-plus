@@ -1,24 +1,29 @@
+import type { LocationQuery, Router } from 'vue-router'
+
 export const LOGIN_PAGE_APP_TITLE =
   import.meta.env.VITE_APP_TITLE ?? 'App'
 
 /** 插画角色描边 / 瞳孔色 */
 export const LOGIN_INK = '#2D2D2D'
 
-type RouteQuery = Record<string, unknown> & { redirect?: unknown }
-
-export function resolveLoginNavigateTarget(query: RouteQuery) {
+export function resolveLoginNavigateTarget(query: LocationQuery, router: Router) {
   const redirectParam =
     typeof query.redirect === 'string' ? query.redirect : undefined
   const path =
     redirectParam &&
     redirectParam.startsWith('/') &&
     !redirectParam.startsWith('//')
-      ? redirectParam.split('?')[0]
+      ? redirectParam
       : '/'
 
   const restQuery = { ...query }
   delete restQuery.redirect
-  return { path, query: restQuery as Record<string, string | string[] | undefined> }
+  const target = router.resolve(path)
+  return {
+    path: target.path,
+    query: { ...target.query, ...restQuery },
+    hash: target.hash,
+  }
 }
 
 export function pupilOffsetFromMouse(

@@ -34,7 +34,7 @@ export default (): BaseTableProps => {
     tableItem,
     elTableConfig: {
       tooltipOptions: {
-        popperClass: 'lmw_popper',
+        popperClass: 'base_popper',
         effect: 'light',
       },
       rowKey: 'deptId',

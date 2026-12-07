@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Lightning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import type { LocationQueryRaw, LocationQueryValue } from 'vue-router'
 import { getCodeImg } from '@/api/login.ts'
 import useConfig from '@/store/modules/layout.ts'
 import useUserStore from '@/store/modules/user.ts'
@@ -12,7 +11,10 @@ import type {
   LoginFormConfigOptions,
   LoginPageFormData,
 } from './types/index.ts'
-import { LOGIN_PAGE_APP_TITLE } from './utils/loginUtils.ts'
+import {
+  LOGIN_PAGE_APP_TITLE,
+  resolveLoginNavigateTarget,
+} from './utils/loginUtils.ts'
 import { encrypt, decrypt } from '@/utils/jsencrypt.ts'
 import Cookies from 'js-cookie'
 
@@ -95,15 +97,6 @@ const formConfigComputed = computed(() => {
   formConfig.hideItems = hideItems
   return formConfig
 })
-const redirect = ref<LocationQueryValue | LocationQueryValue[]>('')
-
-watch(
-  route,
-  (newRoute) => {
-    redirect.value = newRoute.query && newRoute.query.redirect
-  },
-  { immediate: true }
-)
 const loginLoading = ref(false)
 const submit = async () => {
   let flag = await formRef.value?.getFormValidate()
@@ -111,16 +104,6 @@ const submit = async () => {
     loginLoading.value = true
     try {
       await userStore.login(formData.value)
-      const query = route.query
-      const otherQueryParams = Object.keys(query).reduce<LocationQueryRaw>(
-        (acc, cur) => {
-          if (cur !== 'redirect') {
-            acc[cur] = query[cur]
-          }
-          return acc
-        },
-        {}
-      )
       if (formData.value.rememberMe) {
         Cookies.set('username', formData.value.username, { expires: 30 })
         Cookies.set('password', encrypt(formData.value.password), {
@@ -134,10 +117,7 @@ const submit = async () => {
         Cookies.remove('password')
         Cookies.remove('rememberMe')
       }
-      router.push({
-        path: (redirect.value as string) || '/',
-        query: otherQueryParams,
-      })
+      router.push(resolveLoginNavigateTarget(route.query, router))
     } catch {
       charactersShakeNonce.value += 1
       if (captchaEnabled.value) {

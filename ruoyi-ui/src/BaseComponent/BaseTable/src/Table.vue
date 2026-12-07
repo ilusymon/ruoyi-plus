@@ -171,7 +171,7 @@ defineExpose({
       </template>
     </el-table>
     <div
-      class="footer lmw-pagination-footer"
+      class="footer base-pagination-footer"
       :class="{
         isSmall: isSmall,
       }"
